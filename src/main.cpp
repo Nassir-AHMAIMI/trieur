@@ -8,6 +8,11 @@ const int BP1 = 2;
 const int BP2 = 12;
 const int POT = 33;
 
+const int PWM = 27;
+const int SLEEP = 25;
+const int PHASE = 26;
+
+
 int etatBP0;
 int etatBP1;
 int etatBP2;
@@ -25,9 +30,13 @@ void setup() {
   lcd.begin(16, 2, LCD_5x8DOTS, Wire1);
   lcd.setRGB(255, 0, 0);
 
- 
+  ledcAttach(PWM, 25000, 11);
 
-  
+  pinMode(SLEEP, OUTPUT);
+  pinMode(PHASE, OUTPUT);
+
+  digitalWrite(SLEEP, HIGH);
+  digitalWrite(PHASE, LOW);
 }
 
 void loop() {
@@ -42,5 +51,5 @@ void loop() {
   lcd.setCursor(0, 0);
   lcd.printf("POT: %4d", etatPOT);
 
-
+  ledcWrite(PWM, 250);
 }
