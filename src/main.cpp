@@ -3,17 +3,44 @@
 
 rgb_lcd lcd;
 
-void setup() {
-  // Initialise la liaison avec le terminal
-  Serial.begin(115200);
+const int BP0 = 0;
+const int BP1 = 2;
+const int BP2 = 12;
+const int POT = 33;
 
-  // Initialise l'écran LCD
+int etatBP0;
+int etatBP1;
+int etatBP2;
+int etatPOT;
+
+void setup() {
+  pinMode(BP0, INPUT_PULLUP);
+  pinMode(BP1, INPUT_PULLUP);
+  pinMode(BP2, INPUT_PULLUP);
+
+  Serial.begin(115200);
+  Serial.printf("Test : \n");
+  
   Wire1.setPins(15, 5);
   lcd.begin(16, 2, LCD_5x8DOTS, Wire1);
-  lcd.printf("Trieur de balles");
+  lcd.setRGB(255, 0, 0);
 
+ 
+
+  
 }
 
 void loop() {
+  etatBP0 = digitalRead(BP0);
+  etatBP1 = digitalRead(BP1);
+  etatBP2 = digitalRead(BP2);
+
+  Serial.printf("BP0: %d, BP1: %d, BP2: %d, POT: %4d\n", etatBP0, etatBP1, etatBP2, etatPOT);
+  delay(100);
+
+  etatPOT = analogRead(POT);
+  lcd.setCursor(0, 0);
+  lcd.printf("POT: %4d", etatPOT);
+
 
 }
