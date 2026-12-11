@@ -52,4 +52,19 @@ void loop() {
   lcd.printf("POT: %4d", etatPOT);
 
   ledcWrite(PWM, 250);
+
+  if (etatBP2 == LOW) {
+    ledcWrite(PWM, 0);
+  } else if (etatBP0 == LOW && etatBP1 == HIGH) {
+    ledcWrite(PWM, 0);
+    digitalWrite(PHASE, LOW);
+    ledcWrite(PWM, map(etatPOT, 0, 4095, 0, 2047));
+  } else if (etatBP1 == LOW && etatBP0 == HIGH) {
+    ledcWrite(PWM, 0);
+    digitalWrite(PHASE, HIGH);
+    ledcWrite(PWM, map(etatPOT, 0, 4095, 0, 2047));
+  } else {
+    ledcWrite(PWM, 0);
+  }
 }
+
