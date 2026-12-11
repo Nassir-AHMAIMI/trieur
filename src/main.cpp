@@ -18,11 +18,18 @@ const int PHASE = 26;
 const int ENCODER_A = 23;
 const int ENCODER_B = 19;
 
+const int IR0 = 36;
+
+
 
 int etatBP0;
 int etatBP1;
 int etatBP2;
 int etatPOT;
+int etatIR0;
+
+int etat = 1;
+int pas = 1;
 
 void setup() {
   pinMode(BP0, INPUT_PULLUP);
@@ -45,7 +52,7 @@ void setup() {
   digitalWrite(PHASE, LOW);
 
   encoder.attachHalfQuad ( ENCODER_A, ENCODER_B );
-  encoder.setCount ( 0 );
+  encoder.setCount ( 4095 );
 
 
 }
@@ -55,12 +62,15 @@ void loop() {
   etatBP1 = digitalRead(BP1);
   etatBP2 = digitalRead(BP2);
 
-  Serial.printf("BP0: %d, BP1: %d, BP2: %d, POT: %4d\n", etatBP0, etatBP1, etatBP2, etatPOT);
+
+  Serial.printf("BP0: %d, BP1: %d, BP2: %d, POT: %4d, IR0: %d\n", etatBP0, etatBP1, etatBP2, etatPOT, etatIR0);
   delay(100);
 
   etatPOT = analogRead(POT);
   lcd.setCursor(0, 0);
   lcd.printf("POT: %4d", etatPOT);
+
+  etatIR0 = analogRead(IR0);
 
   ledcWrite(PWM, 250);
 
@@ -78,8 +88,62 @@ void loop() {
     ledcWrite(PWM, 0);
   }
 
-  long newPosition = encoder.getCount();
+  long newPosition = encoder.getCount() / 2;
   Serial.println(newPosition);
 
-}
+  lcd.setCursor(0, 1);
+  lcd.printf("E:%d IR:%4d", etat, etatIR0);
 
+  switch (etat) {
+    case 1:
+      if (etatIR0 < 2000) {
+        digitalWrite(PHASE, LOW);
+        ledcWrite(PWM, 600);
+      } else {
+        ledcWrite(PWM, 0);
+        encoder.setCount(0);
+        pas = 1;
+        etat = 2;
+      }
+      break;
+
+    case 2:
+      ledcWrite(PWM, 0);
+      if (etatBP0 == LOW) {
+        pas = 1;
+        etat = 3;
+      } else if (etatBP1 == LOW) {
+        pas = 1;
+        etat = 4;
+      }
+      break;
+
+    case 3:
+      if (newPosition < pas * 52) {
+        digitalWrite(PHASE, LOW);
+        ledcWrite(PWM, 600);
+      } else {
+        ledcWrite(PWM, 0);
+        delay(1000);
+        pas++;
+        if (pas > 8) {
+          etat = 2;
+        }
+      }
+      break;
+
+    case 4:
+      if (newPosition > -pas * 52) {
+        digitalWrite(PHASE, HIGH);
+        ledcWrite(PWM, 600);
+      } else {
+        ledcWrite(PWM, 0);
+        delay(1000);
+        pas++;
+        if (pas > 8) {
+          etat = 2;
+        }
+      }
+      break;
+  }
+}
