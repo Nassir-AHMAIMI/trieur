@@ -1,7 +1,10 @@
 #include <Arduino.h>
 #include "rgb_lcd.h"
+#include <ESP32Encoder.h>
+
 
 rgb_lcd lcd;
+ESP32Encoder encoder;
 
 const int BP0 = 0;
 const int BP1 = 2;
@@ -11,6 +14,9 @@ const int POT = 33;
 const int PWM = 27;
 const int SLEEP = 25;
 const int PHASE = 26;
+
+const int ENCODER_A = 23;
+const int ENCODER_B = 19;
 
 
 int etatBP0;
@@ -37,6 +43,11 @@ void setup() {
 
   digitalWrite(SLEEP, HIGH);
   digitalWrite(PHASE, LOW);
+
+  encoder.attachHalfQuad ( ENCODER_A, ENCODER_B );
+  encoder.setCount ( 0 );
+
+
 }
 
 void loop() {
@@ -66,5 +77,9 @@ void loop() {
   } else {
     ledcWrite(PWM, 0);
   }
+
+  long newPosition = encoder.getCount();
+  Serial.println(newPosition);
+
 }
 
