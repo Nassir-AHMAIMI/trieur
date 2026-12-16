@@ -1,149 +1,113 @@
 #include <Arduino.h>
-#include "rgb_lcd.h"
-#include <ESP32Encoder.h>
+
+void vTaskPeriodique(void *pvParameters)
+{
+  TickType_t xLastWakeTime;
+  xLastWakeTime = xTaskGetTickCount();
+  while (1)
+  {
+    //digitalWrite(32, !digitalRead(32));
+    for (int j = 0; j < 7; j++)
+    {
+      Serial.printf("A repeter\n");
+    }
+    vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(10));
+  }
+}
+
+void setup()
+{
+  Serial.begin(115200);
+  pinMode(32, OUTPUT);
+  xTaskCreate(vTaskPeriodique, "Vitesse", 8192, NULL, 2, NULL);
+}
+
+int i=0;
+
+void loop()
+{
+   digitalWrite(32, !digitalRead(32));
+  for (int j = 0; j < 7; j++)
+  {
+    Serial.printf("i=%d\n", i++);
+  }
+  delay(10);
+}
 
 
-rgb_lcd lcd;
+
+/*#include <Arduino.h>
+
+#include "ESP32Encoder.h"
+
+const int PIN_PWM = 27; // ENABLE
+const int PIN_SGN = 26; // PHASE
+const int PIN_ON = 25; // /SLEEP
+const int PWM_FREQ = 25000; // 25 kHz
+const int PWM_RES = 11; // rapport cyclique : 0..2047
+const int PIN_ENC_A = 23; // ENCODER_A (IO23)
+const int PIN_ENC_B = 19; // ENCODER_B (IO19)
+
 ESP32Encoder encoder;
 
-const int BP0 = 0;
-const int BP1 = 2;
-const int BP2 = 12;
-const int POT = 33;
+void vTaskPeriodique(void *pvParameters)
+{
+ TickType_t xLastWakeTime;
+ // Lecture du nombre de ticks au démarrage de la tache
+ xLastWakeTime = xTaskGetTickCount();
+ while (1)
+ {
+ // ---- travail periodique : mesure, calcul, commande ----
+ Serial.printf("A repeter\n");
+ // Endort la tache jusqu'a la prochaine echeance.
+ // La periode est ici de 20 ms (50 Hz).
+ vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(100));
+ }
+}
 
-const int PWM = 27;
-const int SLEEP = 25;
-const int PHASE = 26;
-
-const int ENCODER_A = 23;
-const int ENCODER_B = 19;
-
-const int IR0 = 36;
-
-
-
-int etatBP0;
-int etatBP1;
-int etatBP2;
-int etatPOT;
-int etatIR0;
-
-int etat = 1;
-int pas = 1;
 
 void setup() {
-  pinMode(BP0, INPUT_PULLUP);
-  pinMode(BP1, INPUT_PULLUP);
-  pinMode(BP2, INPUT_PULLUP);
 
-  Serial.begin(115200);
-  Serial.printf("Test : \n");
-  
-  Wire1.setPins(15, 5);
-  lcd.begin(16, 2, LCD_5x8DOTS, Wire1);
-  lcd.setRGB(255, 0, 0);
+Serial.begin(115200);
+Serial.printf("Initialisations\n");
 
-  ledcAttach(PWM, 25000, 11);
+encoder.attachFullQuad(PIN_ENC_A, PIN_ENC_B); // 4 comptes par periode
+encoder.clearCount(); // zero = position initiale
 
-  pinMode(SLEEP, OUTPUT);
-  pinMode(PHASE, OUTPUT);
+xTaskCreate(vTaskPeriodique, "Vitesse", 8192, NULL, 2, NULL);
 
-  digitalWrite(SLEEP, HIGH);
-  digitalWrite(PHASE, LOW);
+pinMode(PIN_SGN, OUTPUT);
+pinMode(PIN_ON, OUTPUT);
+digitalWrite(PIN_ON, LOW); // hacheur désactivé au repos
+if (!ledcAttach(PIN_PWM, PWM_FREQ, PWM_RES)) {
+Serial.printf("Erreur ledcAttach : vérifier broche / fréquence / résolution\n");
+}
+ledcWrite(PIN_PWM, 0);
+}
 
-  encoder.attachHalfQuad ( ENCODER_A, ENCODER_B );
-  encoder.setCount ( 4095 );
+void moteurOn()
+{
+digitalWrite(PIN_ON, HIGH);
+ledcWrite(PIN_PWM, 0);
+}
 
+void moteurOff()
+{
+digitalWrite(PIN_ON, LOW);
+ledcWrite(PIN_PWM, 0);
+}
 
+void moteurCommande(bool sens, int duty) { // duty = 0..2047
+digitalWrite(PIN_SGN, sens);
+ledcWrite(PIN_PWM, constrain(duty, 0, 2047)); // vérification de la plage de duty
 }
 
 void loop() {
-  etatBP0 = digitalRead(BP0);
-  etatBP1 = digitalRead(BP1);
-  etatBP2 = digitalRead(BP2);
 
+  moteurOn();
+  moteurCommande(true, 1024); // sens direct, rapport cyclique 50%
+  int64_t n = encoder.getCount(); // compteur 64 bits signé
+  Serial.printf("N=%lld\n", n);
+  delay(100); // temporisation entre mesures
 
-  Serial.printf("BP0: %d, BP1: %d, BP2: %d, POT: %4d, IR0: %d\n", etatBP0, etatBP1, etatBP2, etatPOT, etatIR0);
-  delay(100);
-
-  etatPOT = analogRead(POT);
-  lcd.setCursor(0, 0);
-  lcd.printf("POT: %4d", etatPOT);
-
-  etatIR0 = analogRead(IR0);
-
-  ledcWrite(PWM, 250);
-
-  if (etatBP2 == LOW) {
-    ledcWrite(PWM, 0);
-  } else if (etatBP0 == LOW && etatBP1 == HIGH) {
-    ledcWrite(PWM, 0);
-    digitalWrite(PHASE, LOW);
-    ledcWrite(PWM, map(etatPOT, 0, 4095, 0, 2047));
-  } else if (etatBP1 == LOW && etatBP0 == HIGH) {
-    ledcWrite(PWM, 0);
-    digitalWrite(PHASE, HIGH);
-    ledcWrite(PWM, map(etatPOT, 0, 4095, 0, 2047));
-  } else {
-    ledcWrite(PWM, 0);
-  }
-
-  long newPosition = encoder.getCount() / 2;
-  Serial.println(newPosition);
-
-  lcd.setCursor(0, 1);
-  lcd.printf("E:%d IR:%4d", etat, etatIR0);
-
-  switch (etat) {
-    case 1:
-      if (etatIR0 < 2000) {
-        digitalWrite(PHASE, LOW);
-        ledcWrite(PWM, 600);
-      } else {
-        ledcWrite(PWM, 0);
-        encoder.setCount(0);
-        pas = 1;
-        etat = 2;
-      }
-      break;
-
-    case 2:
-      ledcWrite(PWM, 0);
-      if (etatBP0 == LOW) {
-        pas = 1;
-        etat = 3;
-      } else if (etatBP1 == LOW) {
-        pas = 1;
-        etat = 4;
-      }
-      break;
-
-    case 3:
-      if (newPosition < pas * 52) {
-        digitalWrite(PHASE, LOW);
-        ledcWrite(PWM, 600);
-      } else {
-        ledcWrite(PWM, 0);
-        delay(1000);
-        pas++;
-        if (pas > 8) {
-          etat = 2;
-        }
-      }
-      break;
-
-    case 4:
-      if (newPosition > -pas * 52) {
-        digitalWrite(PHASE, HIGH);
-        ledcWrite(PWM, 600);
-      } else {
-        ledcWrite(PWM, 0);
-        delay(1000);
-        pas++;
-        if (pas > 8) {
-          etat = 2;
-        }
-      }
-      break;
-  }
-}
+}*/
